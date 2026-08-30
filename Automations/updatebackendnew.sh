@@ -1,22 +1,30 @@
 #!/bin/bash
+set -euo pipefail
 
-# Set the Instance ID and path to the .env file
 INSTANCE_ID="i-05b9ffc4277d27578"
+FILE_TO_FIND="../backend/.env.docker"
 
-# Retrieve the public IP address of the specified EC2 instance
-ipv4_address=$(aws ec2 describe-instances --instance-ids $INSTANCE_ID --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
-
-# Path to the .env file
-file_to_find="../backend/.env.docker"
-
-# Check the current FRONTEND_URL in the .env file
-current_url=$(sed -n "4p" $file_to_find)
-
-# Update the .env file if the IP address has changed
-if [[ "$current_url" != "FRONTEND_URL=\"http://${ipv4_address}:5173\"" ]]; then
-    if [ -f $file_to_find ]; then
-        sed -i -e "s|FRONTEND_URL.*|FRONTEND_URL=\"http://${ipv4_address}:5173\"|g" $file_to_find
-    else
-        echo "ERROR: File not found."
-    fi
+if [[ ! -f "$FILE_TO_FIND" ]]; then
+    echo "ERROR: Target file '$FILE_TO_FIND' not found." >&2
+    exit 1
 fi
+
+IPV4_ADDRESS=$(aws ec2 describe-instances \
+    --instance-ids "$INSTANCE_ID" \
+    --query 'Reservations[0].Instances[0].PublicIpAddress' \
+    --output text 2>/dev/null || true)
+
+if [[ -z "$IPV4_ADDRESS" || "$IPV4_ADDRESS" == "None" ]]; then
+    echo "ERROR: Failed to retrieve a valid Public IP for instance $INSTANCE_ID." >&2
+    exit 1
+fi
+
+TARGET_URL="FRONTEND_URL=\"http://${IPV4_ADDRESS}:5173\""
+
+if grep -q "^FRONTEND_URL=" "$FILE_TO_FIND"; then
+    sed -i "s|^FRONTEND_URL=.*|$TARGET_URL|g" "$FILE_TO_FIND"
+else
+    echo "$TARGET_URL" >> "$FILE_TO_FIND"
+fi
+
+echo "Successfully updated $FILE_TO_FIND with $TARGET_URL"
