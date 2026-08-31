@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-INSTANCE_ID="i-05b9ffc4277d27578"
+INSTANCE_ID="i-0d6a7158feb8f3bd1"
 FILE_TO_FIND="../frontend/.env.docker"
 
 if [[ ! -f "$FILE_TO_FIND" ]]; then
